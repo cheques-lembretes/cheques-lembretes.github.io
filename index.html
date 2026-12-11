@@ -292,7 +292,10 @@ if(online && !instalado){ $('dicaAtalho').hidden = false }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalar = e; $('btnInstalar').hidden = false; $('dicaAtalho').hidden = true });
 window.addEventListener('appinstalled', () => { $('btnInstalar').hidden = true; $('dicaAtalho').hidden = true; toast('Atalho criado na tela inicial') });
 $('btnInstalar').onclick = async () => { if(!instalar) return; instalar.prompt(); await instalar.userChoice; instalar = null; $('btnInstalar').hidden = true };
-if('serviceWorker' in navigator && online) navigator.serviceWorker.register('sw.js').catch(() => {});
+if('serviceWorker' in navigator && online){
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.ready.then(() => { try{ if(!localStorage.getItem('offlineOk')){ localStorage.setItem('offlineOk', '1'); toast('Pronto: o app agora funciona sem internet') } }catch(e){} });
+}
 $('busca').oninput = mostrar;
 $('filtro').onchange = mostrar;
 mostrar();
