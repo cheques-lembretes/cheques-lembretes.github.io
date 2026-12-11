@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>Controle de Cheques</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:#0b1220;color:#fff;font:15px system-ui;margin:auto;max-width:850px;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+section,article{background:#142033;border:1px solid #30435a;border-radius:18px;padding:16px;margin:12px 0}
+h1,h2{margin:8px 0}
+article h2{font-size:18px;overflow-wrap:anywhere}
+small,p{color:#a3b4ca}
+label{display:block;color:#a3b4ca;font-size:14px}
+input,select,button{width:100%;padding:12px;margin:5px 0;border-radius:10px;font:inherit;min-height:46px}
+input,select{background:#0d1828;color:white;border:1px solid #344861}
+input:focus,select:focus{outline:2px solid #65e6b5;outline-offset:1px}
+input[type=date]{color-scheme:dark}
+button{background:#65e6b5;color:#092d27;border:0;font-weight:bold;cursor:pointer}
+button:active{transform:scale(.98)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.total{background:#164b42;color:#8bf4ca;padding:20px;border-radius:15px;font-size:28px;font-weight:bold}
+.secondary{background:#30435a;color:white}
+.danger{background:#4a2330;color:#ffb3bf}
+.acoes{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+.alerta{border-radius:12px;padding:12px;margin:8px 0;font-weight:bold}
+.alerta.atraso{background:#3d1a24;color:#ff9aaa}
+.alerta.hojec{background:#3d2c14;color:#ffcf8f}
+.alerta.breve{background:#13324a;color:#9fd3ff}
+.alerta.bk{background:#3d2c14;color:#ffcf8f;font-weight:normal}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.chip{background:#0d1828;border:1px solid #30435a;border-radius:999px;padding:6px 12px;color:#a3b4ca;font-size:14px}
+.editando{background:#3d2c14;color:#ffcf8f;border-radius:10px;padding:10px;margin:6px 0;display:none}
+.vazio{text-align:center;padding:20px 0}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1d2d45;border:1px solid #65e6b5;color:#fff;padding:12px 16px;border-radius:12px;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .25s;z-index:9}
+#toast.on{opacity:1}
+#modal{position:fixed;inset:0;background:#0b1220cc;display:none;align-items:center;justify-content:center;padding:20px;z-index:10}
+#modal.on{display:flex}
+#modal>div{background:#142033;border:1px solid #30435a;border-radius:18px;padding:18px;max-width:420px;width:100%}
+#modal p{color:#fff;white-space:pre-line;margin:0 0 10px}
+#modal .bts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#modal .bts.um{grid-template-columns:1fr}
+@media(max-width:480px){
+body{padding:12px}
+section,article{padding:14px}
+.grid{grid-template-columns:1fr;gap:0}
+.total{font-size:26px}
+}
+</style>
+</head>
+<body>
+<h1>Controle de Cheques</h1>
+<p>Seus recebimentos, sempre em ordem.</p>
+<section id="painel"></section>
+
+<section>
+<h2>Cadastrar cheque</h2>
+<div class="editando" id="avisoEdicao">Editando cheque. <a href="#" id="cancelarEdicao" style="color:#ffcf8f">Cancelar edição</a></div>
+<form id="form">
+<div class="grid">
+<label>Nome<input id="nome" required autocomplete="off" autocapitalize="words"></label>
+<label>Número<input id="numero" required inputmode="numeric" autocomplete="off"></label>
+<label>Valor R$<input id="valor" type="number" step=".01" min=".01" inputmode="decimal" required></label>
+<label>Depósito<input id="data" type="date" required></label>
+<label>Banco<input id="banco" autocomplete="off"></label>
+<label>Observações<input id="obs" autocomplete="off"></label>
+</div>
+<button id="btnSalvar">Salvar cheque</button>
+</form>
+</section>
+
+<section>
+<h2>Meus cheques</h2>
+<input id="busca" placeholder="Buscar nome ou número" type="search">
+<select id="filtro">
+<option value="todos">Todos</option>
+<option value="pendentes">Pendentes</option>
+<option value="hoje">Hoje</option>
+<option value="atrasados">Atrasados</option>
+<option value="pagos">Depositados</option>
+</select>
+<div id="lista"></div>
+</section>
+
+<section>
+<h2>Backup e segurança</h2>
+<div id="bkStatus"></div>
+<button id="btnEnviarBk">Fazer backup no WhatsApp</button>
+<button class="secondary" onclick="document.getElementById('arquivo').click()">Restaurar backup</button>
+<input id="arquivo" type="file" hidden>
+<p>Os cheques ficam salvos neste celular automaticamente. O backup é uma garantia: toque em "Fazer backup no WhatsApp", escolha o WhatsApp e mande para você mesmo (ou para um contato de confiança). Para recuperar, toque em "Restaurar backup" e escolha o arquivo "backup-cheques" recebido no WhatsApp.</p>
+</section>
+
+<section>
+<h2>Compartilhar</h2>
+<p>Envia uma cópia limpa da ferramenta, sem os seus cheques. Cada pessoa usa no próprio celular.</p>
+<button id="btnApp">Enviar ferramenta pelo WhatsApp</button>
+<button id="btnInstalar" class="secondary" hidden>Criar atalho na tela inicial</button>
+<p id="dicaAtalho" hidden>Para criar o atalho: no Chrome, toque em ⋮ (três pontinhos) → <b>Adicionar à tela inicial</b> → Instalar.</p>
+</section>
+
+<div id="toast"></div>
+<div id="modal" role="dialog" aria-modal="true"><div><p id="modalTxt"></p><div class="bts" id="modalBts"></div></div></div>
+
+<script>
+// cópia limpa do app (capturada antes de mostrar qualquer cheque) para compartilhar
+const FONTE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+const $ = id => document.getElementById(id);
+const CAMPOS = ['nome','numero','valor','data','banco','obs'];
+let cheques = [], editando = null;
+
+function ler(k, p){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : p }catch(e){ return p } }
+cheques = ler('cheques', []);
+if(!Array.isArray(cheques)) cheques = [];
+cheques.forEach(c => { if(c.banco == null) c.banco = ''; if(c.obs == null) c.obs = '' });
+// pede ao navegador para não apagar os dados sozinho
+if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+const moeda = v => v.toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+const iso = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+const hoje = () => iso(new Date());
+function maisDias(n){ const d = new Date(); d.setDate(d.getDate() + n); return iso(d) }
+const br = s => s.split('-').reverse().join('/');
+function diasAte(s){ const [a,m,d] = s.split('-').map(Number); const h = new Date(); return Math.round((Date.UTC(a,m-1,d) - Date.UTC(h.getFullYear(),h.getMonth(),h.getDate())) / 864e5) }
+
+function janela(txt, botoes){
+  return new Promise(res => {
+    $('modalTxt').textContent = txt;
+    const bx = $('modalBts'); bx.replaceChildren(); bx.className = 'bts' + (botoes.length < 2 ? ' um' : '');
+    botoes.forEach(([t, v, cls]) => { const b = document.createElement('button'); b.textContent = t; if(cls) b.className = cls; b.onclick = () => { $('modal').classList.remove('on'); res(v) }; bx.append(b) });
+    $('modal').classList.add('on');
+  });
+}
+const aviso = t => janela(t, [['OK', true]]);
+const confirmar = (t, sim = 'Confirmar') => janela(t, [['Cancelar', false, 'secondary'], [sim, true]]);
+function toast(t){ const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 3000) }
+
+function salvar(){
+  try{
+    localStorage.setItem('cheques', JSON.stringify(cheques));
+    localStorage.setItem('mudancasDesdeBackup', String(Number(localStorage.getItem('mudancasDesdeBackup') || 0) + 1));
+  }catch(e){ aviso('Falha ao salvar. Faça um backup agora.') }
+  mostrar();
+}
+
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const c = {id: editando || Date.now().toString(), pago: false};
+  for(const k of CAMPOS) c[k] = $(k).value.trim();
+  c.valor = Number(c.valor);
+  if(!Number.isFinite(c.valor) || c.valor <= 0) return;
+  const novo = !editando;
+  if(editando){
+    const antigo = cheques.find(x => x.id === editando);
+    c.pago = antigo ? antigo.pago : false;
+    cheques = cheques.map(x => x.id === editando ? c : x);
+  }else cheques.push(c);
+  sairEdicao(); salvar();
+  if(novo) janela('Cheque salvo!\n\nQuer receber um aviso no celular no dia de depositar (' + br(c.data) + ')? Vai abrir o Google Agenda já preenchido, é só tocar em Salvar.', [['Agora não', false, 'secondary'], ['Criar aviso', true]]).then(s => { if(s) abrirAgenda(c) });
+  else toast('Cheque atualizado');
+};
+function sairEdicao(){
+  editando = null; $('form').reset();
+  $('btnSalvar').textContent = 'Salvar cheque';
+  $('avisoEdicao').style.display = 'none';
+}
+$('cancelarEdicao').onclick = e => { e.preventDefault(); sairEdicao() };
+
+function botao(t, f, cls){ const b = document.createElement('button'); b.textContent = t; b.onclick = f; if(cls) b.className = cls; return b }
+
+function mostrar(){
+  const h = hoje(), sem = maisDias(7), am = maisDias(1);
+  const p = cheques.filter(c => !c.pago);
+  const nHoje = p.filter(c => c.data === h), nAtr = p.filter(c => c.data < h), nAm = p.filter(c => c.data === am), nSem = p.filter(c => c.data > h && c.data <= sem);
+  const soma = l => moeda(l.reduce((s,c) => s + c.valor, 0));
+  const pagos = cheques.filter(c => c.pago);
+  const plural = (n, s) => n + ' cheque' + (n > 1 ? 's' : '') + ' ' + s;
+  let html = '<small>Total a receber</small><div class="total">' + soma(p) + '</div>';
+  if(nAtr.length) html += '<div class="alerta atraso">⚠ ' + plural(nAtr.length, nAtr.length > 1 ? 'atrasados' : 'atrasado') + ' — ' + soma(nAtr) + '</div>';
+  if(nHoje.length) html += '<div class="alerta hojec">⏰ Depositar hoje: ' + nHoje.map(c => c.nome).join(', ') + ' — ' + soma(nHoje) + '</div>';
+  if(nAm.length) html += '<div class="alerta breve">📅 Amanhã: ' + nAm.map(c => c.nome).join(', ') + ' — ' + soma(nAm) + '</div>';
+  html += '<p>Hoje: ' + nHoje.length + ' | Atrasados: ' + nAtr.length + '</p>';
+  html += '<div class="chips"><span class="chip">Próximos 7 dias: ' + nSem.length + ' · ' + soma(nSem) + '</span><span class="chip">Pendentes: ' + p.length + '</span><span class="chip">Depositados: ' + pagos.length + ' · ' + soma(pagos) + '</span></div>';
+  $('painel').innerHTML = html;
+
+  $('lista').replaceChildren();
+  const f = $('filtro').value, q = $('busca').value.toLowerCase().trim();
+  let n = 0;
+  for(const c of [...cheques].sort((a,b) => a.data.localeCompare(b.data))){
+    if(!(c.nome + ' ' + c.numero).toLowerCase().includes(q)) continue;
+    if(f === 'pagos' && !c.pago) continue;
+    if(f === 'pendentes' && c.pago) continue;
+    if(f === 'hoje' && (c.pago || c.data !== h)) continue;
+    if(f === 'atrasados' && (c.pago || c.data >= h)) continue;
+    n++;
+    const dd = diasAte(c.data);
+    const sit = c.pago ? 'Depositado' : dd < 0 ? 'Atrasado ' + (-dd) + (dd === -1 ? ' dia' : ' dias') : dd === 0 ? 'Depositar hoje' : dd === 1 ? 'Depositar amanhã' : 'Faltam ' + dd + ' dias';
+    const a = document.createElement('article');
+    a.style.borderLeft = '5px solid ' + (c.pago ? '#94a3b8' : dd < 0 ? '#ff7185' : dd === 0 ? '#ffb45b' : '#65e6b5');
+    const t = document.createElement('h2'); t.textContent = c.nome + ' — ' + moeda(c.valor);
+    const d = document.createElement('p');
+    d.textContent = 'Cheque ' + c.numero + ' | ' + br(c.data) + ' | ' + sit + (c.banco ? ' | ' + c.banco : '') + (c.obs ? ' | ' + c.obs : '');
+    const ac = document.createElement('div'); ac.className = 'acoes';
+    ac.append(
+      botao(c.pago ? 'Reabrir' : 'Marcar depositado', () => { c.pago = !c.pago; salvar(); toast(c.pago ? 'Marcado como depositado' : 'Cheque reaberto') }),
+      botao('Editar', () => {
+        editando = c.id;
+        for(const k of CAMPOS) $(k).value = c[k] ?? '';
+        $('btnSalvar').textContent = 'Atualizar cheque';
+        $('avisoEdicao').style.display = 'block';
+        $('form').scrollIntoView({behavior:'smooth'});
+      }, 'secondary'),
+      botao('Excluir', async () => {
+        if(await confirmar('Excluir o cheque de ' + c.nome + ' (' + moeda(c.valor) + ')?', 'Excluir')){
+          cheques = cheques.filter(x => x.id !== c.id);
+          if(editando === c.id) sairEdicao();
+          salvar(); toast('Cheque excluído');
+        }
+      }, 'danger'),
+      botao('Google Agenda', () => abrirAgenda(c), 'secondary')
+    );
+    a.append(t, d, ac);
+    $('lista').append(a);
+  }
+  if(!n){ const v = document.createElement('p'); v.className = 'vazio'; v.textContent = cheques.length ? 'Nenhum cheque encontrado.' : 'Nenhum cheque cadastrado ainda.'; $('lista').append(v) }
+  statusBackup();
+}
+
+// evento às 9h do dia do depósito: o Google Agenda avisa no celular
+function abrirAgenda(c){
+  const d = c.data.replace(/-/g,'');
+  const det = 'Cheque nº ' + c.numero + '\nValor: ' + moeda(c.valor) + (c.banco ? '\nBanco: ' + c.banco : '') + (c.obs ? '\nObs: ' + c.obs : '');
+  window.open('https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('Depositar cheque — ' + c.nome + ' (' + moeda(c.valor) + ')') + '&dates=' + d + 'T090000/' + d + 'T093000&ctz=America/Sao_Paulo&details=' + encodeURIComponent(det), '_blank');
+}
+
+/* ===== Backup ===== */
+function statusBackup(){
+  const ult = Number(localStorage.getItem('ultimoBackup') || 0), mud = Number(localStorage.getItem('mudancasDesdeBackup') || 0);
+  const dias = ult ? Math.floor((Date.now() - ult) / 864e5) : null;
+  let t;
+  if(!ult) t = cheques.length ? '<div class="alerta bk">Você ainda não fez nenhum backup. Toque em "Fazer backup no WhatsApp" e mande para você mesmo.</div>' : '';
+  else if(mud > 0 && (dias >= 7 || mud >= 10)) t = '<div class="alerta bk">Último backup há ' + dias + (dias === 1 ? ' dia' : ' dias') + ', com ' + mud + ' alteraç' + (mud > 1 ? 'ões' : 'ão') + ' depois dele. Faça um novo backup no WhatsApp.</div>';
+  else t = '<p>Último backup: ' + new Date(ult).toLocaleDateString('pt-BR') + (mud ? ' · ' + mud + ' alteraç' + (mud > 1 ? 'ões' : 'ão') + ' depois dele' : ' · tudo em dia ✓') + '</p>';
+  $('bkStatus').innerHTML = t;
+}
+function marcarBackup(){ localStorage.setItem('ultimoBackup', String(Date.now())); localStorage.setItem('mudancasDesdeBackup', '0'); statusBackup() }
+function arquivoBackup(){
+  return new File([JSON.stringify(cheques)], 'backup-cheques-' + hoje() + '.json', {type:'application/json'});
+}
+function baixar(file){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name;
+  document.body.append(a); a.click(); a.remove();
+}
+async function compartilharArquivo(file, texto){
+  if(navigator.canShare && navigator.canShare({files: [file]})){
+    try{ await navigator.share({files: [file], title: file.name, text: texto}); return true }
+    catch(e){ if(e.name === 'AbortError') return false }
+  }
+  baixar(file);
+  await aviso('O arquivo "' + file.name + '" foi salvo na pasta Downloads do celular.\n\nNo WhatsApp, toque no clipe → Documento e escolha esse arquivo.');
+  return true;
+}
+$('btnEnviarBk').onclick = async () => { if(await compartilharArquivo(arquivoBackup(), 'Backup do Controle de Cheques — guarde esta mensagem')){ marcarBackup(); toast('Backup feito') } };
+function valido(c){ return c && typeof c.nome==='string' && typeof c.numero==='string' && typeof c.id==='string' && typeof c.data==='string' && Number.isFinite(c.valor) && c.valor>0 && typeof c.pago==='boolean' }
+$('arquivo').onchange = async () => {
+  try{
+    const dados = JSON.parse(await $('arquivo').files[0].text());
+    if(!Array.isArray(dados) || !dados.every(valido)) throw Error();
+    if(await confirmar('Restaurar ' + dados.length + ' cheque(s) do backup?\nOs registros atuais serão substituídos.', 'Restaurar')){
+      cheques = dados.map(c => ({banco:'', obs:'', ...c})); salvar(); marcarBackup(); toast('Backup restaurado');
+    }
+  }catch(e){ aviso('Este arquivo não é um backup do Controle de Cheques.\n\nEscolha o arquivo "backup-cheques-…" recebido no WhatsApp (pasta WhatsApp Documents).') }
+  $('arquivo').value = '';
+};
+
+/* ===== Compartilhar a ferramenta / atalho ===== */
+const online = location.protocol === 'https:' || location.hostname === 'localhost';
+const instalado = matchMedia('(display-mode: standalone)').matches;
+$('btnApp').onclick = () => online
+  ? window.open('https://wa.me/?text=' + encodeURIComponent('Controle de Cheques: organize seus cheques e receba avisos do dia de depositar. Abra no Chrome e toque em "Criar atalho na tela inicial": ' + location.href.split('#')[0].split('?')[0]), '_blank')
+  : compartilharArquivo(
+  new File([FONTE], 'Controle_de_Cheques.html', {type:'text/html'}),
+  'Controle de Cheques: abra o arquivo no Chrome para usar. Seus cheques ficam salvos só no seu celular.'
+);
+
+let instalar = null;
+if(online && !instalado){ $('dicaAtalho').hidden = false }
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalar = e; $('btnInstalar').hidden = false; $('dicaAtalho').hidden = true });
+window.addEventListener('appinstalled', () => { $('btnInstalar').hidden = true; $('dicaAtalho').hidden = true; toast('Atalho criado na tela inicial') });
+$('btnInstalar').onclick = async () => { if(!instalar) return; instalar.prompt(); await instalar.userChoice; instalar = null; $('btnInstalar').hidden = true };
+if('serviceWorker' in navigator && online) navigator.serviceWorker.register('sw.js').catch(() => {});
+$('busca').oninput = mostrar;
+$('filtro').onchange = mostrar;
+mostrar();
+// ao abrir o app, avisa o que vence hoje ou está atrasado
+(() => {
+  const h = hoje(), p = cheques.filter(c => !c.pago), hj = p.filter(c => c.data === h), at = p.filter(c => c.data < h);
+  if(!hj.length && !at.length) return;
+  let t = '';
+  if(hj.length) t += '⏰ Depositar hoje:\n' + hj.map(c => '• ' + c.nome + ' — ' + moeda(c.valor)).join('\n') + '\n\n';
+  if(at.length) t += '⚠ Atrasados:\n' + at.map(c => '• ' + c.nome + ' — ' + moeda(c.valor) + ' (' + br(c.data) + ')').join('\n');
+  aviso(t.trim());
+})();
+</script>
+</body>
+</html>
