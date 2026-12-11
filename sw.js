@@ -1,6 +1,6 @@
 // Guarda o app no celular para abrir sem internet.
 // Os cheques ficam no próprio celular (localStorage) e nunca passam por aqui.
-const CACHE = 'cheques-v7';
+const CACHE = 'cheques-v8';
 const ARQS = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

@@ -95,10 +95,8 @@ section,article{padding:14px}
 <p>Os cheques ficam salvos neste celular automaticamente. O backup é uma garantia: toque em "Fazer backup no WhatsApp", escolha o WhatsApp e mande para você mesmo (ou para um contato de confiança). Para recuperar, toque em "Restaurar backup" e escolha o arquivo "backup-cheques" recebido no WhatsApp.</p>
 </section>
 
-<section>
-<h2>Compartilhar</h2>
-<p>Envia uma cópia limpa da ferramenta, sem os seus cheques. Cada pessoa usa no próprio celular.</p>
-<button id="btnApp">Enviar ferramenta pelo WhatsApp</button>
+<section id="secAtalho" hidden>
+<h2>Atalho no celular</h2>
 <button id="btnInstalar" class="secondary" hidden>Criar atalho na tela inicial</button>
 <p id="dicaAtalho" hidden>Para criar o atalho: no Chrome, toque em ⋮ (três pontinhos) → <b>Adicionar à tela inicial</b> → Instalar.</p>
 </section>
@@ -107,8 +105,6 @@ section,article{padding:14px}
 <div id="modal" role="dialog" aria-modal="true"><div><p id="modalTxt"></p><div class="bts" id="modalBts"></div></div></div>
 
 <script>
-// cópia limpa do app (capturada antes de mostrar qualquer cheque) para compartilhar
-const FONTE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
 const $ = id => document.getElementById(id);
 const CAMPOS = ['nome','numero','valor','data','banco','obs'];
 let cheques = [], editando = null;
@@ -280,17 +276,11 @@ $('arquivo').onchange = async () => {
 /* ===== Compartilhar a ferramenta / atalho ===== */
 const online = location.protocol === 'https:' || location.hostname === 'localhost';
 const instalado = matchMedia('(display-mode: standalone)').matches;
-$('btnApp').onclick = () => online
-  ? window.open('https://wa.me/?text=' + encodeURIComponent('Controle de Cheques: organize seus cheques e receba avisos do dia de depositar. Abra no Chrome e toque em "Criar atalho na tela inicial": ' + location.href.split('#')[0].split('?')[0]), '_blank')
-  : compartilharArquivo(
-  new File([FONTE], 'Controle_de_Cheques.html', {type:'text/html'}),
-  'Controle de Cheques: abra o arquivo no Chrome para usar. Seus cheques ficam salvos só no seu celular.'
-);
 
 let instalar = null;
-if(online && !instalado){ $('dicaAtalho').hidden = false }
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalar = e; $('btnInstalar').hidden = false; $('dicaAtalho').hidden = true });
-window.addEventListener('appinstalled', () => { $('btnInstalar').hidden = true; $('dicaAtalho').hidden = true; toast('Atalho criado na tela inicial') });
+if(online && !instalado){ $('dicaAtalho').hidden = false; $('secAtalho').hidden = false }
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalar = e; $('btnInstalar').hidden = false; $('secAtalho').hidden = false; $('dicaAtalho').hidden = true });
+window.addEventListener('appinstalled', () => { $('secAtalho').hidden = true; $('btnInstalar').hidden = true; $('dicaAtalho').hidden = true; toast('Atalho criado na tela inicial') });
 $('btnInstalar').onclick = async () => { if(!instalar) return; instalar.prompt(); await instalar.userChoice; instalar = null; $('btnInstalar').hidden = true };
 if('serviceWorker' in navigator && online){
   navigator.serviceWorker.register('sw.js').catch(() => {});
